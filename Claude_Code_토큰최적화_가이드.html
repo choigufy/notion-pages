@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 토큰 최적화 가이드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-card: #12121a;
+  --bg-card-hover: #1a1a2e;
+  --accent-orange: #ff6b35;
+  --accent-blue: #4ecdc4;
+  --accent-purple: #a855f7;
+  --accent-yellow: #fbbf24;
+  --accent-red: #ef4444;
+  --accent-green: #22c55e;
+  --text-primary: #e8e8ed;
+  --text-secondary: #8888a0;
+  --text-muted: #555566;
+  --border: #2a2a3e;
+}
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* Hero Section */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(255,107,53,0.15) 0%, transparent 70%);
+  top: -200px;
+  right: -100px;
+  border-radius: 50%;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(78,205,196,0.1) 0%, transparent 70%);
+  bottom: -150px;
+  left: -100px;
+  border-radius: 50%;
+}
+
+.hero-badge {
+  display: inline-block;
+  padding: 0.5rem 1.5rem;
+  border: 1px solid var(--accent-orange);
+  border-radius: 50px;
+  font-size: 0.85rem;
+  color: var(--accent-orange);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 2rem;
+  animation: fadeInDown 0.8s ease;
+}
+
+.hero h1 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 900;
+  line-height: 1.2;
+  margin-bottom: 1.5rem;
+  animation: fadeInUp 0.8s ease 0.2s both;
+}
+
+.hero h1 .highlight {
+  background: linear-gradient(135deg, var(--accent-orange), var(--accent-yellow));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-subtitle {
+  font-size: 1.25rem;
+  color: var(--text-secondary);
+  max-width: 600px;
+  animation: fadeInUp 0.8s ease 0.4s both;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 3rem;
+  margin-top: 3rem;
+  animation: fadeInUp 0.8s ease 0.6s both;
+}
+
+.hero-stat {
+  text-align: center;
+}
+
+.hero-stat-value {
+  font-size: 2.5rem;
+  font-weight: 900;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.hero-stat-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 0.25rem;
+}
+
+/* Sections */
+.section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 6rem 2rem;
+}
+
+.section-label {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent-blue);
+  margin-bottom: 1rem;
+}
+
+.section-title {
+  font-size: 2.5rem;
+  font-weight: 900;
+  margin-bottom: 1rem;
+}
+
+.section-desc {
+  font-size: 1.1rem;
+  color: var(--text-secondary);
+  max-width: 700px;
+  margin-bottom: 3rem;
+}
+
+/* Problem Visualization */
+.problem-visual {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2.5rem;
+  margin-bottom: 3rem;
+}
+
+.token-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 2rem 0;
+}
+
+.token-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.token-bar-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  width: 70px;
+  flex-shrink: 0;
+}
+
+.token-bar-fill {
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: white;
+  font-weight: 700;
+  transition: width 1.5s ease;
+}
+
+.token-bar-fill.turn1 { width: 8%; background: linear-gradient(90deg, var(--accent-blue), #3ba8a0); }
+.token-bar-fill.turn3 { width: 25%; background: linear-gradient(90deg, var(--accent-orange), #e8552a); }
+.token-bar-fill.turn5 { width: 50%; background: linear-gradient(90deg, var(--accent-purple), #8b3dd4); }
+.token-bar-fill.turn10 { width: 90%; background: linear-gradient(90deg, var(--accent-red), #dc2626); }
+
+/* Strategy Cards */
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.strategy-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.strategy-card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--accent-orange);
+  transform: translateY(-4px);
+}
+
+.strategy-rank {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 70px;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 2rem;
+  font-weight: 900;
+  opacity: 0.08;
+}
+
+.strategy-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.strategy-card h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.strategy-card p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+}
+
+.strategy-effect {
+  display: inline-block;
+  padding: 0.3rem 0.8rem;
+  border-radius: 50px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Timeline */
+.timeline {
+  position: relative;
+  padding-left: 3rem;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--accent-orange), var(--accent-blue), var(--accent-purple));
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 2.5rem;
+  padding: 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.timeline-item::before {
+  content: '';
+  position: absolute;
+  left: -2.35rem;
+  top: 1.8rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-orange);
+  background: var(--bg-primary);
+}
+
+.timeline-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--accent-orange);
+  margin-bottom: 0.5rem;
+}
+
+.timeline-item h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+
+.timeline-item p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Result Cards */
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.result-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  text-align: center;
+}
+
+.result-card .value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 2.5rem;
+  font-weight: 900;
+  margin-bottom: 0.5rem;
+}
+
+.result-card .label {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.result-card .detail {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.5rem;
+}
+
+/* Before/After */
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin: 2rem 0;
+}
+
+.compare-box {
+  padding: 2rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+
+.compare-box.before {
+  background: linear-gradient(135deg, rgba(239,68,68,0.05), rgba(239,68,68,0.02));
+  border-color: rgba(239,68,68,0.3);
+}
+
+.compare-box.after {
+  background: linear-gradient(135deg, rgba(34,197,94,0.05), rgba(34,197,94,0.02));
+  border-color: rgba(34,197,94,0.3);
+}
+
+.compare-box h3 {
+  font-size: 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.compare-box ul {
+  list-style: none;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.compare-box ul li {
+  padding: 0.4rem 0;
+  padding-left: 1.5rem;
+  position: relative;
+}
+
+.compare-box ul li::before {
+  content: '×';
+  position: absolute;
+  left: 0;
+  color: var(--accent-red);
+  font-weight: bold;
+}
+
+.compare-box.after ul li::before {
+  content: '✓';
+  color: var(--accent-green);
+}
+
+/* Code Block */
+.code-block {
+  background: #0d0d14;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin: 1.5rem 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  line-height: 1.8;
+  overflow-x: auto;
+}
+
+.code-comment { color: var(--text-muted); }
+.code-keyword { color: var(--accent-orange); }
+.code-string { color: var(--accent-green); }
+.code-number { color: var(--accent-yellow); }
+
+/* Footer */
+.footer {
+  text-align: center;
+  padding: 4rem 2rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .hero-stats { flex-direction: column; gap: 1.5rem; }
+  .strategy-grid { grid-template-columns: 1fr; }
+  .result-grid { grid-template-columns: 1fr; }
+  .compare { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">Token Optimization Guide</div>
+  <h1>Claude Code<br><span class="highlight">토큰 최적화</span> 완전 가이드</h1>
+  <p class="hero-subtitle">매 턴마다 재전송되는 토큰의 비밀을 파헤치고, 비용을 40~55% 절감하는 실전 전략</p>
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <div class="hero-stat-value" style="color: var(--accent-orange);">55%</div>
+      <div class="hero-stat-label">최대 절감률</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-value" style="color: var(--accent-blue);">30×</div>
+      <div class="hero-stat-label">최대 효율 향상</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-value" style="color: var(--accent-purple);">7</div>
+      <div class="hero-stat-label">핵심 전략</div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="section">
+  <span class="section-label">01 — The Problem</span>
+  <h2 class="section-title">왜 토큰이 기하급수적으로 증가하는가?</h2>
+  <p class="section-desc">Claude Code는 대화를 기억하지 않습니다. 매 턴마다 전체 대화를 처음부터 다시 전송합니다.</p>
+
+  <div class="problem-visual">
+    <h3 style="margin-bottom: 1.5rem; font-size: 1.1rem;">턴별 재전송 누적량</h3>
+    <div class="token-flow">
+      <div class="token-bar">
+        <span class="token-bar-label">Turn 1</span>
+        <div class="token-bar-fill turn1">1회</div>
+      </div>
+      <div class="token-bar">
+        <span class="token-bar-label">Turn 3</span>
+        <div class="token-bar-fill turn3">6회 반복</div>
+      </div>
+      <div class="token-bar">
+        <span class="token-bar-label">Turn 5</span>
+        <div class="token-bar-fill turn5">15회 반복</div>
+      </div>
+      <div class="token-bar">
+        <span class="token-bar-label">Turn 10</span>
+        <div class="token-bar-fill turn10">55회 반복 — 비용의 80%가 여기서 발생</div>
+      </div>
+    </div>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 1rem;">출력 토큰은 입력의 5배 비용 → 복리로 누적</p>
+  </div>
+
+  <div class="code-block">
+    <span class="code-comment">// 캐시 3단계 구조</span><br>
+    <span class="code-keyword">Layer 1:</span> <span class="code-string">기본 설정</span> — 전 세계 공유, 변경 불가<br>
+    <span class="code-keyword">Layer 2:</span> <span class="code-string">CLAUDE.md</span> — 프로젝트별 설정, 캐싱됨<br>
+    <span class="code-keyword">Layer 3:</span> <span class="code-string">대화 내용</span> — <span class="code-number">5분 후 만료</span>, 풀 가격 재계산
+  </div>
+</section>
+
+<!-- TOP 7 STRATEGIES -->
+<section class="section">
+  <span class="section-label">02 — Strategies</span>
+  <h2 class="section-title">토큰 절감 TOP 7 전략</h2>
+  <p class="section-desc">효과가 큰 순서대로 정렬. 1위 전략만 적용해도 최대 30배 절감이 가능합니다.</p>
+
+  <div class="strategy-grid">
+    <div class="strategy-card">
+      <div class="strategy-rank">1</div>
+      <div class="strategy-icon" style="background: rgba(255,107,53,0.15);">🏆</div>
+      <h3>한 번에 다 시키기</h3>
+      <p>10개 작업을 10턴으로 나누면 재전송 55회. 1턴에 담으면 1회. 작업 전 3초만 더 생각하세요.</p>
+      <span class="strategy-effect" style="background: rgba(255,107,53,0.15); color: var(--accent-orange);">최대 30배 절감</span>
+    </div>
+
+    <div class="strategy-card">
+      <div class="strategy-rank">2</div>
+      <div class="strategy-icon" style="background: rgba(78,205,196,0.15);">🆕</div>
+      <h3>새 세션 열기</h3>
+      <p>완전히 다른 프로젝트면 새 세션이 효율적. 캐시 레이어 1부터 깔끔하게 시작.</p>
+      <span class="strategy-effect" style="background: rgba(78,205,196,0.15); color: var(--accent-blue);">5-10% 절감</span>
+    </div>
+
+    <div class="strategy-card">
+      <div class="strategy-rank">3</div>
+      <div class="strategy-icon" style="background: rgba(168,85,247,0.15);">🧹</div>
+      <h3>주제 변경 시 /clear</h3>
+      <p>리팩토링 끝나고 버그 수정 시작할 때. 이전 대화가 계속 재전송되는 걸 막습니다.</p>
+      <span class="strategy-effect" style="background: rgba(168,85,247,0.15); color: var(--accent-purple);">10-15% 절감</span>
+    </div>
+
+    <div class="strategy-card">
+      <div class="strategy-rank">4</div>
+      <div class="strategy-icon" style="background: rgba(251,191,36,0.15);">⏱️</div>
+      <h3>몰아서 작업하기</h3>
+      <p>캐시 TTL은 3~5분. 그 안에 작업 완료하면 캐시 유지. 쉬면 풀 가격으로 재계산.</p>
+      <span class="strategy-effect" style="background: rgba(251,191,36,0.15); color: var(--accent-yellow);">10-15% 절감</span>
+    </div>
+
+    <div class="strategy-card">
+      <div class="strategy-rank">5</div>
+      <div class="strategy-icon" style="background: rgba(34,197,94,0.15);">🎯</div>
+      <h3>정확하게 지시하기</h3>
+      <p>"이 코드 고쳐줘" 대신 "src/main.py 라인 45번 수정". 파일 탐색 왕복 4~5회를 0으로.</p>
+      <span class="strategy-effect" style="background: rgba(34,197,94,0.15); color: var(--accent-green);">15-20% 절감</span>
+    </div>
+
+    <div class="strategy-card">
+      <div class="strategy-rank">6</div>
+      <div class="strategy-icon" style="background: rgba(139,61,212,0.15);">🧠</div>
+      <h3>실행과 생각 분리</h3>
+      <p>계획 세션과 실행 세션을 나누세요. 25번 왕복 후 방향 전환하면 전부 낭비.</p>
+      <span class="strategy-effect" style="background: rgba(139,61,212,0.15); color: #8b3dd4;">5-10% 절감</span>
+    </div>
+
+    <div class="strategy-card">
+      <div class="strategy-rank">7</div>
+      <div class="strategy-icon" style="background: rgba(239,68,68,0.15);">🔌</div>
+      <h3>안 쓰는 도구 끄기</h3>
+      <p>MCP 서버 4개 = 167개 도구 목록이 매 턴 전송. /context로 확인하고 정리.</p>
+      <span class="strategy-effect" style="background: rgba(239,68,68,0.15); color: var(--accent-red);">10-15% 절감</span>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT WE DID -->
+<section class="section">
+  <span class="section-label">03 — Implementation History</span>
+  <h2 class="section-title">실제 적용 히스토리</h2>
+  <p class="section-desc">2026년 4월 8일, 하이쿠 분석 → 옵스 통합 → Claude Code 적용까지의 전체 과정</p>
+
+  <div class="timeline">
+    <div class="timeline-item">
+      <div class="timeline-date">STEP 1 — 분석</div>
+      <h3>YouTube 자막 + 공식문서 기반 52가지 노하우 수집</h3>
+      <p>초급 19가지, 중급 23가지, 고급 10가지를 정리한 원본 텍스트 2개 파일을 Opus 모델에 입력하여 통합 분석 진행</p>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">STEP 2 — 메모리 설정</div>
+      <h3>claude.ai 메모리 7건 저장</h3>
+      <p>프로필, 응답규칙, TOP7 전략, 분석자동화, 5가지 감지패턴, 핵심원리, 고급팁을 메모리에 등록하여 매 대화마다 맥락 재설명 불필요하게 구성</p>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">STEP 3 — 패턴 감지 테스트</div>
+      <h3>claude.ai에서 5가지 패턴 감지 테스트</h3>
+      <p>"날씨가 어때" → 주제 전환 감지 성공. 토큰 태그 자동 부착, /clear 권유 등 모든 패턴 정상 작동 확인</p>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">STEP 4 — Claude Code 설정</div>
+      <h3>CLAUDE.md + .claudeignore + hooks + 환경변수 적용</h3>
+      <p>기존 Obsidian 가이드 20줄 → 토큰 규칙 6줄로 축약. .claudeignore 13패턴 생성. ReadOnce 훅 적용. DISABLE_NON_ESSENTIAL_MODEL_CALLS 환경변수 설정</p>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">STEP 5 — 에이전트 vs 스킬 정리</div>
+      <h3>서브에이전트 3개 유지, 스킬 폴더 삭제</h3>
+      <p>에이전트(수백 줄 상세 프롬프트)와 스킬(3~4줄 참조)은 완전히 다른 역할. 중복 제거 후 에이전트만 유지하여 최적 구조 확립</p>
+    </div>
+
+    <div class="timeline-item">
+      <div class="timeline-date">STEP 6 — 최종 검증</div>
+      <h3>/context로 전체 토큰 분포 확인</h3>
+      <p>Memory files 333토큰(0.2%), CLAUDE.md 213토큰으로 극도로 가벼운 설정 완성. 캐시 TTL은 공식 5분, 실체감 3~5분으로 확인</p>
+    </div>
+  </div>
+</section>
+
+<!-- BEFORE / AFTER -->
+<section class="section">
+  <span class="section-label">04 — Results</span>
+  <h2 class="section-title">Before → After</h2>
+
+  <div class="compare">
+    <div class="compare-box before">
+      <h3><span style="color: var(--accent-red);">✕</span> 최적화 전</h3>
+      <ul>
+        <li>CLAUDE.md 20줄 (Obsidian 가이드 포함)</li>
+        <li>.claudeignore 없음</li>
+        <li>서브에이전트 + 스킬 중복</li>
+        <li>매 대화마다 맥락 재설명</li>
+        <li>환경변수/훅 미설정</li>
+        <li>캐시 메커니즘 인지 없음</li>
+      </ul>
+    </div>
+    <div class="compare-box after">
+      <h3><span style="color: var(--accent-green);">✓</span> 최적화 후</h3>
+      <ul>
+        <li>CLAUDE.md 6줄 (토큰 규칙만)</li>
+        <li>.claudeignore 13패턴 차단</li>
+        <li>에이전트만 유지 (중복 제거)</li>
+        <li>메모리 9건으로 자동 인식</li>
+        <li>ReadOnce 훅 + 환경변수 적용</li>
+        <li>5가지 패턴 자동 감지 활성화</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="result-grid">
+    <div class="result-card">
+      <div class="value" style="color: var(--accent-orange);">55%</div>
+      <div class="label">CLAUDE.md 재전송량 감소</div>
+      <div class="detail">20줄 → 6줄</div>
+    </div>
+    <div class="result-card">
+      <div class="value" style="color: var(--accent-blue);">13</div>
+      <div class="label">.claudeignore 차단 패턴</div>
+      <div class="detail">불필요 파일 탐색 제거</div>
+    </div>
+    <div class="result-card">
+      <div class="value" style="color: var(--accent-green);">9건</div>
+      <div class="label">메모리 자동화</div>
+      <div class="detail">맥락 재설명 불필요</div>
+    </div>
+  </div>
+</section>
+
+<!-- QUICK REFERENCE -->
+<section class="section">
+  <span class="section-label">05 — Quick Reference</span>
+  <h2 class="section-title">즉시 적용 가능한 습관</h2>
+
+  <div class="code-block" style="font-size: 0.9rem; line-height: 2;">
+    <span class="code-comment"># 매일 실천할 것</span><br><br>
+    <span class="code-keyword">1.</span> 작업 전 <span class="code-number">3초</span> 생각 → 모든 요청을 <span class="code-string">한 턴에 묶기</span><br>
+    <span class="code-keyword">2.</span> 주제 바뀌면 → <span class="code-string">/clear</span><br>
+    <span class="code-keyword">3.</span> 다른 프로젝트면 → <span class="code-string">새 세션</span><br>
+    <span class="code-keyword">4.</span> 파일 지시 시 → <span class="code-string">절대경로 + 라인번호</span><br>
+    <span class="code-keyword">5.</span> <span class="code-number">5분</span> 이상 쉬면 → <span class="code-string">요약 저장 후 새 세션</span><br>
+    <span class="code-keyword">6.</span> 서브에이전트 → <span class="code-string">단발성 작업에만</span> (10배 토큰)<br>
+    <span class="code-keyword">7.</span> "토큰 리포트" 입력 → <span class="code-string">언제든 현황 분석</span>
+  </div>
+</section>
+
+<div class="footer">
+  <p>Claude Code Token Optimization Guide — 2026.04.08</p>
+  <p style="margin-top: 0.5rem;">원본: YouTube 자막 분석 52가지 노하우 + Anthropic 공식문서 + 실전 적용 히스토리</p>
+</div>
+
+</body>
+</html>
